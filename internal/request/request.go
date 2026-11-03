@@ -8,6 +8,7 @@ import (
 
 type Request struct {
 	RequestLine RequestLine
+	ParserState ParserState
 }
 
 type RequestLine struct {
@@ -16,24 +17,77 @@ type RequestLine struct {
 	Method        string
 }
 
+type ParserState int
+
+const (
+	initialized ParserState = iota
+	done
+)
+
+const bufferSize = 8
+
+func (r *Request) parse(data []byte) (int, error) {
+	if r.ParserState == initialized {
+		parsedrl, index, err := parseRequestLine(string(data))
+		if err != nil {
+			return 0, err
+		} else if index == 0 {
+			return 0, nil
+		} else {
+			r.RequestLine = parsedrl
+			r.ParserState = done
+
+			return index, nil
+		}
+	}
+
+	if r.ParserState == done {
+		return 0, fmt.Errorf("error: trying to read data in a done state")
+	} else {
+		return 0, fmt.Errorf("error: unknown state")
+	}
+}
+
 func RequestFromReader(reader io.Reader) (*Request, error) {
-	b, err := io.ReadAll(reader)
-	if err != nil {
-		fmt.Println("Error parsing data", err)
+	buf := make([]byte, bufferSize, bufferSize)
+
+	readToIndex := 0
+
+	newRequest := Request{ParserState: initialized}
+
+	for newRequest.ParserState == initialized {
+		if len(buf) == bufferSize {
+			biggerbuf := make([]byte, bufferSize*2, bufferSize*2)
+
+			copy(biggerbuf, buf)
+
+			buf = biggerbuf
+		}
+
+		n, err := reader.Read(buf[readToIndex:])
+		if err != nil {
+			if err == io.EOF {
+				newRequest.ParserState = done
+				break
+			}
+			return &Request{}, fmt.Errorf("error: can't read buffer")
+		}
+
+		readToIndex += n
+
+		index, err := newRequest.parse(buf)
+		if err != nil {
+			return &Request{}, fmt.Errorf("can't parse data")
+		}
+
+		removedData := make([]byte, bufferSize, bufferSize)
+
+		copy(removedData, buf)
+
+		readToIndex -= index
 	}
 
-	rl := string(b) //convert []byte into one string
-
-	parsedrl, _, err := parseRequestLine(rl) //seperate string and put them into a RequestLine{}
-	if err != nil {
-		return nil, err
-	}
-
-	newR := &Request{
-		RequestLine: parsedrl,
-	}
-
-	return newR, nil
+	return &newRequest, nil
 }
 
 func parseRequestLine(s string) (RequestLine, int, error) {
