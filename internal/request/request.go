@@ -49,15 +49,17 @@ func (r *Request) parse(data []byte) (int, error) {
 }
 
 func RequestFromReader(reader io.Reader) (*Request, error) {
-	buf := make([]byte, bufferSize, bufferSize)
+	buf := make([]byte, bufferSize)
+
+	removedData := make([]byte, bufferSize)
 
 	readToIndex := 0
 
 	newRequest := Request{ParserState: initialized}
 
 	for newRequest.ParserState == initialized {
-		if len(buf) == bufferSize {
-			biggerbuf := make([]byte, bufferSize*2, bufferSize*2)
+		if len(buf) == readToIndex {
+			biggerbuf := make([]byte, len(buf)*2)
 
 			copy(biggerbuf, buf)
 
@@ -80,8 +82,6 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 			return &Request{}, fmt.Errorf("can't parse data")
 		}
 
-		removedData := make([]byte, bufferSize, bufferSize)
-
 		copy(removedData, buf)
 
 		readToIndex -= index
@@ -91,6 +91,10 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 }
 
 func parseRequestLine(s string) (RequestLine, int, error) {
+	if strings.Index(s, "\r\n") == -1 {
+		return RequestLine{}, 0, nil
+	}
+
 	httpmsg := strings.Split(s, "\r\n")
 
 	rlValues := strings.Split(httpmsg[0], " ")
