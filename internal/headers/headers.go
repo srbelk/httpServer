@@ -28,6 +28,10 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 			return 0, false, fmt.Errorf("field line has no colon ':' character")
 		}
 
+		if len(key) == 0 {
+			return 0, false, fmt.Errorf("field line has no field name")
+		}
+
 		if strings.ContainsAny(key, " \t") {
 			return 0, false, fmt.Errorf("field name contains whitespace")
 		}
