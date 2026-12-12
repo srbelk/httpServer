@@ -11,6 +11,15 @@ func NewHeaders() Headers {
 	return make(Headers)
 }
 
+func isAlphaNumeric(b byte) bool {
+	return (b >= 'a' && b <= 'z') ||
+		(b >= 'A' && b <= 'Z') ||
+		(b >= '0' && b <= '9') ||
+		(b == '!') || (b == '#') || (b == '$') || (b == '%') || (b == '&') ||
+		(b == '\'') || (b == '*') || (b == '+') || (b == '-') || (b == '.') ||
+		(b == '^') || (b == '_') || (b == '`') || (b == '|') || (b == '~')
+}
+
 func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 	s := string(data)
 
@@ -36,9 +45,21 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 			return 0, false, fmt.Errorf("field name contains whitespace")
 		}
 
-		value = strings.TrimSpace(value)
+		for _, char := range []byte(key) {
+			if !isAlphaNumeric(char) {
+				return 0, false, fmt.Errorf("Invalid character or value")
+			}
+		}
 
-		h[key] = value
+		value = strings.TrimSpace(value)
+		key = strings.ToLower(key)
+
+		_, ok := h[key]
+		if ok {
+			h[key] += fmt.Sprintf(", %s", value)
+		} else {
+			h[key] = value
+		}
 
 		return consumedBytes, false, nil
 	}
