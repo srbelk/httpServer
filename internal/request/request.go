@@ -87,7 +87,7 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 }
 
 func parseRequestLine(s string) (RequestLine, int, error) {
-	if strings.Index(s, "\r\n") == -1 {
+	if !strings.Contains(s, "\r\n") {
 		return RequestLine{}, 0, nil
 	}
 
